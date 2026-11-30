@@ -656,11 +656,17 @@
   }
 
   function mapDbRowToEvent(row) {
+    const rawTime = row.event_time || "";
+    const [startPart, endPart] = rawTime.includes("-")
+      ? rawTime.split("-").map(s => s.trim())
+      : [rawTime.trim(), ""];
+
     return {
       id: row.id,
       title: row.title,
       date: row.event_date,
-      time: row.event_time || "",
+      time: startPart || "",
+      endTime: endPart || "",
       location: row.location || "",
       status: row.status || "fix",
       note: row.note || "",
@@ -669,11 +675,15 @@
   }
 
   function mapEventToDbRow(ev) {
+    const combinedTime = ev.time && ev.endTime
+      ? `${ev.time} - ${ev.endTime}`
+      : (ev.time || "");
+
     return {
       id: ev.id,
       title: ev.title,
       event_date: ev.date,
-      event_time: ev.time || "",
+      event_time: combinedTime,
       location: ev.location || "",
       status: ev.status || "fix",
       note: ev.note || "",
@@ -865,6 +875,7 @@
     const title = document.getElementById("evTitle").value.trim();
     const date = document.getElementById("evDate").value;
     const time = document.getElementById("evTime").value;
+    const endTime = document.getElementById("evEndTime").value;
     const location = document.getElementById("evLocation").value.trim();
     const status = document.getElementById("evStatus").value;
     const note = document.getElementById("evNote").value.trim();
@@ -877,7 +888,7 @@
 
     const newEv = {
       id: "ev_" + Date.now(),
-      title, date, time, location, status, note,
+      title, date, time, endTime, location, status, note,
       votes: {}
     };
 
@@ -1055,9 +1066,14 @@
     const cleanDate = (ev.date || todayStr).replace(/-/g, "");
     const cleanTime = (ev.time || "10:00").replace(":", "") + "00";
     const start = `${cleanDate}T${cleanTime}`;
-    const endHour = String(Math.min(23, parseInt((ev.time || "10:00").split(":")[0], 10) + 2)).padStart(2, "0");
-    const endMin = (ev.time || "10:00").split(":")[1] || "00";
-    const end = `${cleanDate}T${endHour}${endMin}00`;
+    let end;
+    if (ev.endTime) {
+      end = `${cleanDate}T${ev.endTime.replace(":", "")}00`;
+    } else {
+      const endHour = String(Math.min(23, parseInt((ev.time || "10:00").split(":")[0], 10) + 2)).padStart(2, "0");
+      const endMin = (ev.time || "10:00").split(":")[1] || "00";
+      end = `${cleanDate}T${endHour}${endMin}00`;
+    }
 
     const ics = [
       "BEGIN:VCALENDAR",
@@ -1131,7 +1147,7 @@
           <div class="event-title">${escapeHtml(ev.title)}</div>
           <div class="event-meta">
             <span>📅 <strong>${escapeHtml(formatDateDE(ev.date))}</strong></span>
-            ${ev.time ? `<span>⏰ ${escapeHtml(ev.time)} Uhr</span>` : ""}
+            ${ev.time ? `<span>⏰ ${escapeHtml(ev.time)}${ev.endTime ? ` – ${escapeHtml(ev.endTime)}` : ""} Uhr</span>` : ""}
             ${ev.location ? `<span>📍 ${escapeHtml(ev.location)}</span>` : ""}
           </div>
 
