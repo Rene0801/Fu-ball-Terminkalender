@@ -397,6 +397,12 @@
       font-size: 0.88rem;
       background: #fff;
     }
+    .field-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 2px;
+    }
     .kader-tags {
       display: flex;
       flex-wrap: wrap;
@@ -467,29 +473,34 @@
       <summary style="font-weight:700; cursor:pointer; margin-bottom:8px;">+ Neuen Termin / Abstimmung anlegen</summary>
       <div class="form-grid">
         <div class="full">
+          <label class="field-label" for="evTitle">Titel</label>
           <input type="text" id="evTitle" placeholder="Titel (z. B. Meisterschaftsspiel)" />
         </div>
-        <div>
+        <div class="full">
+          <label class="field-label" for="evDate">Datum</label>
           <input type="date" id="evDate" />
         </div>
         <div>
+          <label class="field-label" for="evTime">Von (Beginn):</label>
           <input type="time" id="evTime" value="10:00" />
         </div>
         <div>
-          <label style="font-size:0.78rem; color:var(--muted); display:block; margin-bottom:2px;">Von (Beginn):</label>
-          <input type="time" id="evTime" value="10:00" />
-        </div>
-        <div>
-          <label style="font-size:0.78rem; color:var(--muted); display:block; margin-bottom:2px;">Bis (Ende, optional):</label>
+          <label class="field-label" for="evEndTime">Bis (Ende, optional):</label>
           <input type="time" id="evEndTime" value="11:30" />
         </div>
         <div>
+          <label class="field-label" for="evLocation">Ort / Sportplatz</label>
+          <input type="text" id="evLocation" placeholder="Ort / Sportplatz" />
+        </div>
+        <div>
+          <label class="field-label" for="evStatus">Status</label>
           <select id="evStatus">
             <option value="fix">Status: Fixer Termin (Grün)</option>
             <option value="poll">Status: Abstimmung / Offen (Orange)</option>
           </select>
         </div>
         <div class="full">
+          <label class="field-label" for="evNote">Info / Treffpunkt</label>
           <input type="text" id="evNote" placeholder="Info / Treffpunkt (z. B. Treffpunkt 09:15, Dressen mitnehmen)" />
         </div>
       </div>
@@ -539,11 +550,11 @@
   // =========================================================================
   // 1. SUPABASE KONFIGURATION HIER EINTRAGEN
   // =========================================================================
-  const SUPABASE_URL = "https://thzqwprgrjaerctwlgqz.supabase.co"; // z.B. https://xyz123.supabase.co
-  const SUPABASE_ANON_KEY = "sb_publishable_3ki_3p1HgJB4w17NgGVB0Q_4oZe77Si"; // aus Supabase -> Project Settings -> Data API
+  const SUPABASE_URL = "https://thzqwprgrjaerctwlgqz.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_3ki_3p1HgJB4w17NgGVB0Q_4oZe77Si";
 
   const TRAINER_PIN = "1234";
-  const POLL_INTERVAL_MS = 12000; // Alle 12 Sekunden im Hintergrund abgleichen
+  const POLL_INTERVAL_MS = 12000;
 
   let isTrainer = false;
   let isSyncing = false;
@@ -584,6 +595,7 @@
       title: "Mannschaftstraining",
       date: plusDays(2),
       time: "17:00",
+      endTime: "18:30",
       location: "Sportplatz",
       status: "fix",
       note: "Bitte Schienbeinschoner und Trinkflasche mitnehmen.",
@@ -594,6 +606,7 @@
       title: "Terminvorschlag: Testspiel / Turnier",
       date: plusDays(7),
       time: "10:00",
+      endTime: "12:00",
       location: "Sportanlage",
       status: "poll",
       note: "Bitte kurz abstimmen, ob euer Kind Zeit hat.",
@@ -632,7 +645,7 @@
   }
 
   // =========================================================================
-  // 2. SUPABASE REST-HELPER (ohne externes SDK, lädt blitzschnell)
+  // 2. SUPABASE REST-HELPER
   // =========================================================================
   async function sbRequest(path, method = "GET", body = null, extraHeaders = {}) {
     const url = `${SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/${path}`;
@@ -657,16 +670,16 @@
 
   function mapDbRowToEvent(row) {
     const rawTime = row.event_time || "";
-    const [startPart, endPart] = rawTime.includes("-")
-      ? rawTime.split("-").map(s => s.trim())
-      : [rawTime.trim(), ""];
+    const parts = rawTime.split("-").map(s => s.trim());
+    const startPart = parts[0] || "";
+    const endPart = parts.slice(1).join("-").trim() || "";
 
     return {
       id: row.id,
       title: row.title,
       date: row.event_date,
-      time: startPart || "",
-      endTime: endPart || "",
+      time: startPart,
+      endTime: endPart,
       location: row.location || "",
       status: row.status || "fix",
       note: row.note || "",
@@ -1064,11 +1077,14 @@
     const ev = events.find(e => e.id === evId);
     if (!ev) return;
     const cleanDate = (ev.date || todayStr).replace(/-/g, "");
-    const cleanTime = (ev.time || "10:00").replace(":", "") + "00";
+    const startTimeClean = (ev.time || "10:00").replace(":", "");
+    const cleanTime = (startTimeClean.length === 4 ? startTimeClean : "1000") + "00";
     const start = `${cleanDate}T${cleanTime}`;
+
     let end;
     if (ev.endTime) {
-      end = `${cleanDate}T${ev.endTime.replace(":", "")}00`;
+      const endTimeClean = ev.endTime.replace(":", "");
+      end = `${cleanDate}T${endTimeClean.length === 4 ? endTimeClean : "1200"}00`;
     } else {
       const endHour = String(Math.min(23, parseInt((ev.time || "10:00").split(":")[0], 10) + 2)).padStart(2, "0");
       const endMin = (ev.time || "10:00").split(":")[1] || "00";
@@ -1236,7 +1252,6 @@
       .replace(/>/g, "&gt;");
   }
 
-  // Start & Hintergrund-Abgleich
   renderAll();
   syncFromCloud(true);
   setInterval(() => {
